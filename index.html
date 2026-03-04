@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>工事連絡報告テキスト作成</title>
+  <style>
+    /* ===== CSS変数 ===== */
+    :root {
+      --bg:        #0f1117;
+      --surface:   #1a1d27;
+      --surface2:  #22263a;
+      --border:    #2e3350;
+      --accent:    #4f8ef7;
+      --accent2:   #7c5cfc;
+      --success:   #34d399;
+      --danger:    #f87171;
+      --warn:      #fbbf24;
+      --text:      #e8eaf6;
+      --muted:     #6b7280;
+      --radius:    14px;
+      --font-body: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+    }
+
+    /* ===== リセット ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-body);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 0 0 80px;
+    }
+
+    /* ===== ヘッダー ===== */
+    header {
+      background: linear-gradient(135deg, #1a1d27 0%, #12152a 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 20px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 200;
+    }
+    header h1 { font-size: 16px; font-weight: 700; letter-spacing: .04em; }
+    header p  { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* ===== メインコンテナ ===== */
+    main {
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ===== カード ===== */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+    }
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .card-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .card-title-row .card-title { margin-bottom: 0; }
+
+    /* ===== モード選択タブ ===== */
+    .mode-tabs { display: flex; flex-direction: column; gap: 8px; }
+    .mode-tab {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: transparent;
+      cursor: pointer;
+      transition: all .18s;
+      text-align: left;
+    }
+    .mode-tab input[type="radio"] { display: none; }
+    .mode-tab-dot {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      flex-shrink: 0;
+      transition: all .18s;
+    }
+    .mode-tab-label { font-size: 14px; font-weight: 600; color: var(--muted); transition: color .18s; }
+    .mode-tab-badge {
+      margin-left: auto;
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 20px;
+      background: var(--surface2);
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .mode-tab.selected { border-color: var(--accent); background: rgba(79,142,247,.08); }
+    .mode-tab.selected .mode-tab-dot {
+      border-color: var(--accent);
+      background: var(--accent);
+      box-shadow: 0 0 8px rgba(79,142,247,.5);
+    }
+    .mode-tab.selected .mode-tab-label { color: var(--accent); }
+    .mode-tab.selected .mode-tab-badge { background: rgba(79,142,247,.15); color: var(--accent); }
+
+    /* ===== 履歴セクション ===== */
+    .history-row { display: flex; gap: 8px; align-items: stretch; }
+    .history-select-wrap { flex: 1; position: relative; }
+    .history-select-wrap::after {
+      content: '▾';
+      position: absolute;
+      right: 11px; top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+      font-size: 14px;
+    }
+    #historySelect {
+      width: 100%;
+      background: var(--surface2);
+      border: 1.5px solid var(--border);
+      border-radius: 9px;
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 14px;
+      padding: 11px 32px 11px 13px;
+      outline: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+      transition: border-color .15s;
+    }
+    #historySelect:focus { border-color: var(--accent); }
+    #historySelect option { background: var(--surface2); }
+
+    .btn-history-clear {
+      padding: 0 14px;
+      border-radius: 9px;
+      border: 1.5px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      font-family: var(--font-body);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all .15s;
+    }
+    .btn-history-clear:hover { border-color: var(--danger); color: var(--danger); }
+
+    .history-empty {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      padding: 8px 0 2px;
+    }
+
+    /* ===== フォームフィールド ===== */
+    .field { margin-bottom: 14px; }
+    .field:last-child { margin-bottom: 0; }
+    label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    label .req { color: var(--accent2); margin-left: 3px; }
+
+    /* テキスト・テキストエリア・セレクト共通 */
+    input[type="text"],
+    input[type="date"],
+    input[type="time"],
+    textarea,
+    select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1.5px solid var(--border);
+      border-radius: 9px;
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 15px;
+      padding: 11px 13px;
+      outline: none;
+      transition: border-color .15s;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    input[type="text"]:focus,
+    input[type="date"]:focus,
+    input[type="time"]:focus,
+    textarea:focus,
+    select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(79,142,247,.15);
+    }
+    textarea { resize: vertical; min-height: 72px; line-height: 1.6; }
+    input::placeholder, textarea::placeholder { color: var(--muted); font-size: 13px; }
+
+    /* date/time: カーソル色・カレンダーアイコン色（Chrome系） */
+    input[type="date"]::-webkit-calendar-picker-indicator,
+    input[type="time"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.7) sepia(1) saturate(3) hue-rotate(190deg);
+      cursor: pointer;
+      padding: 2px;
+    }
+
+    .select-wrap { position: relative; }
+    .select-wrap::after {
+      content: '▾';
+      position: absolute;
+      right: 13px; top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      pointer-events: none;
+      font-size: 14px;
+    }
+
+    /* ===== 自動補完候補リスト ===== */
+    .suggest-box { position: relative; }
+    .suggest-list {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0; right: 0;
+      background: var(--surface);
+      border: 1.5px solid var(--accent);
+      border-radius: 10px;
+      z-index: 300;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(0,0,0,.5);
+    }
+    .suggest-item {
+      padding: 11px 14px;
+      font-size: 14px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: background .12s;
+    }
+    .suggest-item:last-child { border-bottom: none; }
+    .suggest-item:hover, .suggest-item:active { background: rgba(79,142,247,.14); }
+    .suggest-item .s-name     { font-weight: 700; }
+    .suggest-item .s-contract { color: var(--muted); font-size: 12px; }
+
+    /* ===== トグル（体調不良者） ===== */
+    .toggle-row { display: flex; align-items: center; gap: 12px; }
+    .toggle-wrap {
+      display: flex;
+      background: var(--surface2);
+      border: 1.5px solid var(--border);
+      border-radius: 9px;
+      overflow: hidden;
+    }
+    .toggle-btn {
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .toggle-btn.active-no  { background: var(--surface2); color: var(--success); }
+    .toggle-btn.active-yes { background: rgba(248,113,113,.15); color: var(--danger); }
+
+    /* ===== 定型文ボタン群 ===== */
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 8px; /* input欄との隙間 */
+    }
+    .btn-preset {
+      padding: 7px 13px;
+      border-radius: 20px;
+      border: 1.5px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      font-family: var(--font-body);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all .15s;
+    }
+    .btn-preset:hover  { border-color: var(--accent); color: var(--accent); }
+    .btn-preset:active { background: rgba(79,142,247,.15); }
+
+    /* ===== 時刻グリッド ===== */
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* ===== 生成ボタン ===== */
+    .btn-generate {
+      width: 100%;
+      padding: 16px;
+      border: none;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      font-family: var(--font-body);
+      cursor: pointer;
+      letter-spacing: .05em;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn-generate:active { transform: scale(.97); opacity: .9; }
+
+    /* ===== 出力エリア ===== */
+    .output-box {
+      background: var(--surface2);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 14px;
+      line-height: 1.85;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: var(--text);
+      min-height: 80px;
+    }
+    .output-placeholder { color: var(--muted); font-size: 13px; }
+
+    .action-row { display: flex; gap: 10px; }
+    .btn-copy, .btn-reset {
+      flex: 1;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1.5px solid;
+      font-size: 14px;
+      font-weight: 700;
+      font-family: var(--font-body);
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .btn-copy  { border-color: var(--success); color: var(--success); background: rgba(52,211,153,.07); }
+    .btn-copy:active  { background: rgba(52,211,153,.2); }
+    .btn-reset { border-color: var(--border); color: var(--muted); background: transparent; }
+    .btn-reset:active { background: var(--surface2); }
+
+    /* ===== トースト ===== */
+    .toast {
+      position: fixed;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 30px;
+      padding: 10px 22px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--success);
+      box-shadow: 0 8px 24px rgba(0,0,0,.4);
+      opacity: 0;
+      transition: opacity .25s, transform .25s;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 999;
+    }
+    .toast.show  { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.error { color: var(--danger); }
+    .toast.warn  { color: var(--warn); }
+
+    .sep { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📋 工事連絡報告テキスト作成</h1>
+  <p>モードを選んで入力 → 報告文を生成・コピー</p>
+</header>
+
+<main>
+
+  <!-- ① モード選択 -->
+  <div class="card">
+    <div class="card-title">モード選択</div>
+    <div class="mode-tabs">
+      <label class="mode-tab selected" id="tab-A" onclick="setMode('A')">
+        <input type="radio" name="mode" value="A" checked />
+        <span class="mode-tab-dot"></span>
+        <span class="mode-tab-label">事前連絡（工事前）</span>
+        <span class="mode-tab-badge">工事前</span>
+      </label>
+      <label class="mode-tab" id="tab-B" onclick="setMode('B')">
+        <input type="radio" name="mode" value="B" />
+        <span class="mode-tab-dot"></span>
+        <span class="mode-tab-label">39コール（現金一括）</span>
+        <span class="mode-tab-badge">工事後</span>
+      </label>
+      <label class="mode-tab" id="tab-C" onclick="setMode('C')">
+        <input type="radio" name="mode" value="C" />
+        <span class="mode-tab-dot"></span>
+        <span class="mode-tab-label">39コール（信販）</span>
+        <span class="mode-tab-badge">工事後</span>
+      </label>
+    </div>
+  </div>
+
+  <!-- ② 履歴から選択 -->
+  <div class="card">
+    <div class="card-title-row">
+      <span class="card-title">📂 履歴から選択</span>
+      <button class="btn-history-clear" onclick="clearHistory()">履歴クリア</button>
+    </div>
+    <div id="history-content-area"></div>
+  </div>
+
+  <!-- ③ 入力フォーム -->
+  <div class="card">
+    <div class="card-title">入力項目</div>
+
+    <!-- 共通：契約番号 -->
+    <div class="field">
+      <label>契約番号<span class="req">*</span></label>
+      <input type="text" id="contractNo"
+             placeholder="例: 0036568 または ES-0036568"
+             autocomplete="off" />
+    </div>
+
+    <!-- 共通：お客様名（自動補完付き） -->
+    <div class="field">
+      <label>お客様名<span class="req">*</span></label>
+      <div class="suggest-box">
+        <input type="text" id="customerName"
+               placeholder="例: 福田 または 福田様"
+               autocomplete="off"
+               oninput="onNameInput()"
+               onblur="onNameBlur()" />
+        <div class="suggest-list hidden" id="suggestList"></div>
+      </div>
+    </div>
+
+    <!-- A: 工事日（カレンダー選択） -->
+    <div class="field" id="field-kojiDate">
+      <label>工事日<span class="req">*</span></label>
+      <!--
+        type="date" を使用。
+        出力時に YYYY-MM-DD → M/D 形式へ JS で変換する。
+        スマホでは OS ネイティブのカレンダーピッカーが開く。
+      -->
+      <input type="date" id="kojiDate" />
+    </div>
+
+    <!-- A: 体調不良者 -->
+    <div class="field" id="field-health">
+      <label>ご家族に体調不良の方</label>
+      <div class="toggle-row">
+        <div class="toggle-wrap">
+          <button class="toggle-btn active-no"  id="btn-health-no"  onclick="setHealth('no')">無</button>
+          <button class="toggle-btn"             id="btn-health-yes" onclick="setHealth('yes')">有</button>
+        </div>
+        <span id="health-status-label" style="font-size:13px;color:var(--success)">体調不良者：無</span>
+      </div>
+    </div>
+
+    <!-- B/C: 工事コメント（定型ボタン付き） -->
+    <div class="field hidden" id="field-kojiComment">
+      <label>工事コメント<span class="req">*</span></label>
+
+      <!--
+        定型文ボタン群。
+        押すと kojiComment 欄を上書きする。
+        ボタンを追加したい場合は .btn-preset 要素を増やすだけ。
+      -->
+      <div class="preset-row" id="preset-row">
+        <button class="btn-preset" onclick="setPreset('問題ありませんでした。')">
+          ✅ 問題なし
+        </button>
+      </div>
+
+      <input type="text" id="kojiComment" placeholder="例: 問題ありませんでした。" />
+    </div>
+
+    <!-- C: 信販連絡先 -->
+    <div class="field hidden" id="field-shinpanTel">
+      <label>信販連絡先<span class="req">*</span></label>
+      <div class="select-wrap">
+        <select id="shinpanTel">
+          <option value="携帯">携帯</option>
+          <option value="自宅">自宅</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- C: 時間指定タイプ -->
+    <div class="field hidden" id="field-timeType">
+      <label>時間指定タイプ<span class="req">*</span></label>
+      <div class="select-wrap">
+        <select id="timeType" onchange="onTimeTypeChange()">
+          <option value="ピッタリ">ピッタリ</option>
+          <option value="以降随時">以降随時</option>
+          <option value="間">間</option>
+          <option value="いつでも随時">いつでも随時</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- C: 時刻（type="time" でスマホピッカー） -->
+    <div class="field-row hidden" id="field-times">
+      <div class="field" id="field-time1">
+        <label>時刻<span class="req">*</span></label>
+        <!--
+          type="time" を使用。
+          スマホ（iOS/Android）ではネイティブのドラム式ピッカーが開く。
+          値は "19:00" 形式で取得できるのでそのまま出力文に使用。
+        -->
+        <input type="time" id="time1" />
+      </div>
+      <div class="field hidden" id="field-time2">
+        <label>時刻2（〜）<span class="req">*</span></label>
+        <input type="time" id="time2" />
+      </div>
+    </div>
+
+    <hr class="sep" />
+
+    <!-- 共通：備考 -->
+    <div class="field">
+      <label>備考（任意）</label>
+      <textarea id="remarks" placeholder="空欄の場合は出力されません"></textarea>
+    </div>
+  </div>
+
+  <!-- ④ 生成ボタン -->
+  <button class="btn-generate" onclick="generate()">🚀 報告文を作成</button>
+
+  <!-- ⑤ 出力エリア -->
+  <div class="card">
+    <div class="card-title">生成結果</div>
+    <div class="output-box" id="output">
+      <span class="output-placeholder">ここに報告文が表示されます</span>
+    </div>
+    <div class="action-row" style="margin-top:12px">
+      <button class="btn-copy"  onclick="copyOutput()">📋 コピー</button>
+      <button class="btn-reset" onclick="resetForm()">↺ リセット</button>
+    </div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   定数・状態
+   ============================================================ */
+const LS_KEY     = 'customerPairs';
+let currentMode  = 'A';
+let healthState  = 'no';
+let suggestTimer = null;
+
+/* ============================================================
+   localStorage：ペアの読み書き
+   ============================================================ */
+function loadPairs() {
+  try { return JSON.parse(localStorage.getItem(LS_KEY) || '[]'); }
+  catch { return []; }
+}
+
+function savePair(contractNo, nameRaw) {
+  let pairs = loadPairs();
+  // 同一ペア除去
+  pairs = pairs.filter(p => !(p.contractNo === contractNo && p.nameRaw === nameRaw));
+  pairs.unshift({ contractNo, nameRaw, updatedAt: Date.now() });
+  if (pairs.length > 50) pairs = pairs.slice(0, 50);
+  localStorage.setItem(LS_KEY, JSON.stringify(pairs));
+}
+
+/** お客様名から「様」を除去して素の名前を返す */
+function normalizeNameRaw(name) {
+  return name.trim().replace(/様$/, '');
+}
+
+/* ============================================================
+   【追加】工事日：YYYY-MM-DD → M/D 変換
+   input[type="date"] の値は "2025-03-01" 形式で返ってくる
+   これを "3/1" 形式に変換して出力文に使う
+   ============================================================ */
+function formatKojiDate(isoDate) {
+  if (!isoDate) return '';
+  // "YYYY-MM-DD" → parts[1]=月, parts[2]=日
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return isoDate; // 万一フォーマット外ならそのまま返す
+  const m = parseInt(parts[1], 10); // 先頭ゼロを除去
+  const d = parseInt(parts[2], 10);
+  return `${m}/${d}`;
+}
+
+/* ============================================================
+   【追加】定型文ボタン押下 → 工事コメント欄を上書き
+   ============================================================ */
+function setPreset(text) {
+  document.getElementById('kojiComment').value = text;
+  // 入力欄にフォーカスしてユーザーに編集しやすくする
+  document.getElementById('kojiComment').focus();
+}
+
+/* ============================================================
+   履歴UI描画
+   ============================================================ */
+function renderHistory() {
+  const area  = document.getElementById('history-content-area');
+  const pairs = loadPairs();
+
+  if (pairs.length === 0) {
+    area.innerHTML = '<div class="history-empty">まだ履歴がありません。報告文を生成すると自動保存されます。</div>';
+    return;
+  }
+
+  let opts = '<option value="">── 選択してください ──</option>';
+  pairs.forEach((p, i) => {
+    opts += `<option value="${i}">${escHtml(p.contractNo)}  /  ${escHtml(p.nameRaw)}</option>`;
+  });
+
+  area.innerHTML = `
+    <div class="history-row">
+      <div class="history-select-wrap">
+        <select id="historySelect" onchange="applyHistory(this.value)">${opts}</select>
+      </div>
+    </div>`;
+}
+
+function applyHistory(idxStr) {
+  if (idxStr === '') return;
+  const p = loadPairs()[parseInt(idxStr, 10)];
+  if (!p) return;
+  document.getElementById('contractNo').value   = p.contractNo;
+  document.getElementById('customerName').value = p.nameRaw;
+  hideSuggest();
+  showToast('✔ 履歴を反映しました');
+}
+
+function clearHistory() {
+  if (!confirm('履歴をすべて削除してよろしいですか？\nこの操作は元に戻せません。')) return;
+  localStorage.removeItem(LS_KEY);
+  renderHistory();
+  showToast('🗑 履歴を削除しました', 'warn');
+}
+
+/* ============================================================
+   お客様名 → 自動補完（250ms debounce）
+   ============================================================ */
+function onNameInput() {
+  clearTimeout(suggestTimer);
+  suggestTimer = setTimeout(runSuggest, 250);
+}
+
+function onNameBlur() {
+  setTimeout(hideSuggest, 200); // タップ選択より遅延させる
+}
+
+function runSuggest() {
+  const input = document.getElementById('customerName').value.trim();
+  if (!input) { hideSuggest(); return; }
+
+  const raw   = normalizeNameRaw(input);
+  const pairs = loadPairs();
+  const fwd   = pairs.filter(p => p.nameRaw.startsWith(raw));
+  if (fwd.length === 0) { hideSuggest(); return; }
+
+  // 完全一致1件 → 契約番号を静かに自動補完
+  const exact = pairs.filter(p => p.nameRaw === raw);
+  if (exact.length === 1) {
+    if (!document.getElementById('contractNo').value.trim()) {
+      document.getElementById('contractNo').value = exact[0].contractNo;
+    }
+    hideSuggest();
+    return;
+  }
+
+  showSuggestList(fwd);
+}
+
+function showSuggestList(matches) {
+  const list = document.getElementById('suggestList');
+  list.innerHTML = matches.map(p =>
+    `<div class="suggest-item"
+          onmousedown="pickSuggest('${escHtml(p.contractNo)}','${escHtml(p.nameRaw)}')">
+       <span class="s-name">${escHtml(p.nameRaw)}</span>
+       <span class="s-contract">${escHtml(p.contractNo)}</span>
+     </div>`
+  ).join('');
+  list.classList.remove('hidden');
+}
+
+function pickSuggest(contractNo, nameRaw) {
+  document.getElementById('contractNo').value   = contractNo;
+  document.getElementById('customerName').value = nameRaw;
+  hideSuggest();
+}
+
+function hideSuggest() {
+  document.getElementById('suggestList').classList.add('hidden');
+}
+
+/* ============================================================
+   モード切替
+   ============================================================ */
+function setMode(mode) {
+  currentMode = mode;
+  ['A','B','C'].forEach(m =>
+    document.getElementById('tab-' + m).classList.toggle('selected', m === mode)
+  );
+
+  const show = (id, visible) =>
+    document.getElementById(id).classList.toggle('hidden', !visible);
+
+  show('field-kojiDate',    mode === 'A');
+  show('field-health',      mode === 'A');
+  show('field-kojiComment', mode === 'B' || mode === 'C');
+  show('field-shinpanTel',  mode === 'C');
+  show('field-timeType',    mode === 'C');
+
+  if (mode === 'C') {
+    onTimeTypeChange();
+  } else {
+    show('field-times', false);
+    show('field-time2', false);
+  }
+
+  // B/C 切替時：両欄空なら直近履歴を自動入力
+  if (mode === 'B' || mode === 'C') {
+    const pairs = loadPairs();
+    if (pairs.length > 0) {
+      const cNo = document.getElementById('contractNo').value.trim();
+      const cNm = document.getElementById('customerName').value.trim();
+      if (!cNo && !cNm) {
+        const last = pairs[0];
+        document.getElementById('contractNo').value   = last.contractNo;
+        document.getElementById('customerName').value = last.nameRaw;
+        showToast('💡 直近の履歴を自動入力しました', 'warn');
+      }
+    }
+  }
+}
+
+/* ============================================================
+   体調不良者トグル
+   ============================================================ */
+function setHealth(val) {
+  healthState = val;
+  const no  = document.getElementById('btn-health-no');
+  const yes = document.getElementById('btn-health-yes');
+  const lbl = document.getElementById('health-status-label');
+  if (val === 'no') {
+    no.className  = 'toggle-btn active-no';
+    yes.className = 'toggle-btn';
+    lbl.textContent = '体調不良者：無';
+    lbl.style.color = 'var(--success)';
+  } else {
+    no.className  = 'toggle-btn';
+    yes.className = 'toggle-btn active-yes';
+    lbl.textContent = '体調不良者：有';
+    lbl.style.color = 'var(--danger)';
+  }
+}
+
+/* ============================================================
+   時間指定タイプ変更
+   ============================================================ */
+function onTimeTypeChange() {
+  const type      = document.getElementById('timeType').value;
+  const showTimes = type !== 'いつでも随時';
+  const showTime2 = type === '間';
+  document.getElementById('field-times').classList.toggle('hidden', !showTimes);
+  document.getElementById('field-time2').classList.toggle('hidden', !showTime2);
+}
+
+/* ============================================================
+   整形ヘルパー
+   ============================================================ */
+function formatContractNo(raw) {
+  const s = raw.trim();
+  return s.startsWith('ES-') ? s : 'ES-' + s;
+}
+function formatCustomerName(raw) {
+  const s = raw.trim();
+  return s.endsWith('様') ? s : s + '様';
+}
+function buildProperty(contractNo, customerName) {
+  return formatContractNo(contractNo) + formatCustomerName(customerName) + '邸';
+}
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+/* ============================================================
+   バリデーション
+   ============================================================ */
+function validate() {
+  const get = id => document.getElementById(id).value.trim();
+  if (!get('contractNo'))   { alert('契約番号を入力してください。'); return false; }
+  if (!get('customerName')) { alert('お客様名を入力してください。'); return false; }
+  if (currentMode === 'A') {
+    if (!get('kojiDate')) { alert('工事日を選択してください。'); return false; }
+  }
+  if (currentMode === 'B' || currentMode === 'C') {
+    if (!get('kojiComment')) { alert('工事コメントを入力してください。'); return false; }
+  }
+  if (currentMode === 'C') {
+    const type = document.getElementById('timeType').value;
+    if (type !== 'いつでも随時' && !get('time1')) { alert('時刻を選択してください。'); return false; }
+    if (type === '間' && !get('time2'))            { alert('時刻2を選択してください。'); return false; }
+  }
+  return true;
+}
+
+/* ============================================================
+   報告文生成
+   ============================================================ */
+function generate() {
+  if (!validate()) return;
+
+  const get      = id => document.getElementById(id).value.trim();
+  const rawNo    = get('contractNo');
+  const rawName  = get('customerName');
+  const property = buildProperty(rawNo, rawName);
+  const remarks  = get('remarks');
+  // 備考がある場合は空行を挟んでから追記（テンプレの末尾に直接つなぐため）
+  const remarkLine = remarks ? '\n\n' + remarks : '';
+
+  let text = '';
+
+  /* ---- A: 事前連絡 ---- */
+  if (currentMode === 'A') {
+    // input[type="date"] の値 "YYYY-MM-DD" を "M/D" 形式へ変換
+    const kojiDateFormatted = formatKojiDate(get('kojiDate'));
+    const healthLine = healthState === 'yes'
+      ? 'ご家族に体調不良の方がおります。'
+      : 'ご家族に体調不良の方はおりません。';
+    text =
+`【事前連絡完了】
+お疲れ様です。
+
+${kojiDateFormatted}工事予定
+${property}
+
+工事前連絡済んでおります。
+${healthLine}${remarks ? '\n\n' + remarks : ''}
+よろしくお願い致します。`;
+  }
+
+  /* ---- B: 39コール 現金一括 ---- */
+  else if (currentMode === 'B') {
+    text =
+`【39コール完了】
+${property}
+
+工事:${get('kojiComment')}
+現金一括の為請求書の発送を宜しくお願い致します。${remarkLine}
+よろしくお願いします。`;
+  }
+
+  /* ---- C: 39コール 信販 ---- */
+  else {
+    const tel  = document.getElementById('shinpanTel').value;
+    const type = document.getElementById('timeType').value;
+    // input[type="time"] の値は "HH:MM" 形式でそのまま使用
+    const t1   = get('time1');
+    const t2   = get('time2');
+
+    let shinpanLine = '';
+    if      (type === 'ピッタリ')  shinpanLine = `信販完工連絡は${t1}${tel}へお願い致します。`;
+    else if (type === '以降随時')  shinpanLine = `信販完工連絡は${t1}以降${tel}へお願い致します。`;
+    else if (type === '間')        shinpanLine = `信販完工連絡は${t1}〜${t2}の間で${tel}へお願い致します。`;
+    else                           shinpanLine = `信販完工連絡は${tel}へ随時お願い致します。`;
+
+    text =
+`【39コール完了】
+${property}
+
+工事:${get('kojiComment')}
+
+${shinpanLine}${remarkLine}
+よろしくお願いします。`;
+  }
+
+  // 出力
+  const box = document.getElementById('output');
+  box.textContent = text;
+  box.style.color = 'var(--text)';
+
+  // localStorage 保存・履歴UI更新
+  savePair(formatContractNo(rawNo), normalizeNameRaw(rawName));
+  renderHistory();
+}
+
+/* ============================================================
+   コピー（iOS Safari フォールバック対応）
+   ============================================================ */
+function copyOutput() {
+  const text = document.getElementById('output').textContent;
+  if (!text.trim() || text.includes('ここに報告文が表示されます')) {
+    showToast('先に報告文を生成してください', 'error');
+    return;
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text)
+      .then(() => showToast('✅ コピーしました！'))
+      .catch(() => fallbackCopy(text));
+  } else {
+    fallbackCopy(text);
+  }
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+  document.body.appendChild(ta);
+  ta.focus(); ta.select();
+  try   { document.execCommand('copy'); showToast('✅ コピーしました！'); }
+  catch { showToast('コピーに失敗しました', 'error'); }
+  document.body.removeChild(ta);
+}
+
+/* ============================================================
+   トースト通知
+   @param {string} msg   表示メッセージ
+   @param {string} type  '' | 'error' | 'warn'
+   ============================================================ */
+function showToast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (type ? ' ' + type : '');
+  void t.offsetWidth;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+/* ============================================================
+   リセット
+   ============================================================ */
+function resetForm() {
+  // テキスト系・date・time をまとめてクリア
+  ['contractNo','customerName','kojiDate','kojiComment','remarks','time1','time2']
+    .forEach(id => document.getElementById(id).value = '');
+  document.getElementById('shinpanTel').selectedIndex = 0;
+  document.getElementById('timeType').selectedIndex   = 0;
+  const hs = document.getElementById('historySelect');
+  if (hs) hs.selectedIndex = 0;
+  setHealth('no');
+  onTimeTypeChange();
+  hideSuggest();
+  const box = document.getElementById('output');
+  box.innerHTML = '<span class="output-placeholder">ここに報告文が表示されます</span>';
+}
+
+/* ============================================================
+   初期化
+   ============================================================ */
+setMode('A');
+renderHistory();
+</script>
+</body>
+</html>
